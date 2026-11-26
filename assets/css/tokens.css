@@ -1,0 +1,96 @@
+/* ==========================================================================
+   EARNOVA DESIGN TOKENS
+   Palette harmonised with the supplied logo (navy, emerald, metallic gold).
+   Gold is an accent only. Emerald marks positive actions and statuses.
+   ========================================================================== */
+:root {
+  /* Brand */
+  --navy-950: #071426;
+  --navy-900: #0b1730;
+  --navy-800: #102b50;
+  --navy-700: #1b3f70;
+  --navy-600: #2d5688;
+  --emerald-400: #3fd6a8;
+  --emerald-500: #12b886;
+  --emerald-600: #0f9d73;
+  --emerald-700: #0a7f5f; /* text-safe on white (>= 4.5:1) */
+  --emerald-50: #e8f8f2;
+  --gold-300: #efd08a;
+  --gold-400: #e5bc5b;
+  --gold-500: #d6a83f;
+  --gold-700: #8a6710; /* text-safe on white */
+  --gold-50: #fbf4e1;
+
+  /* Neutrals */
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --text: #172033;
+  --muted: #667085; /* 4.8:1 on white */
+  --border: #e5eaf1;
+  --border-strong: #cfd8e3;
+
+  /* Status */
+  --info-bg: #e8f0fe;
+  --info-fg: #1c4fb8;
+  --warn-bg: #fff3d4;
+  --warn-fg: #7a5200;
+  --danger-bg: #fde8e8;
+  --danger-fg: #a12525;
+  --orange-bg: #ffedd5;
+  --orange-fg: #9a3412;
+  --neutral-bg: #eef1f6;
+  --neutral-fg: #475467;
+
+  /* Typography */
+  --font: 'Plus Jakarta Sans Variable', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --fs-3xl: clamp(1.9rem, 1.4rem + 2vw, 2.75rem);
+  --fs-hero: clamp(2.5rem, 1.6rem + 4.4vw, 4.5rem);
+
+  /* Spacing scale (4px base) */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4.5rem;
+  --sp-9: 6rem;
+
+  /* Radii and shadows */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(11, 23, 48, 0.06);
+  --shadow-md: 0 6px 20px -8px rgba(11, 23, 48, 0.18);
+  --shadow-lg: 0 18px 44px -18px rgba(11, 23, 48, 0.28);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --t-fast: 150ms;
+  --t-med: 260ms;
+
+  /* Layout */
+  --header-h: 72px;
+  --container: 1200px;
+  --focus: 0 0 0 3px rgba(18, 184, 134, 0.45);
+
+  /* Icon sizes */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 28px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --header-h: 60px;
+  }
+}
