@@ -176,7 +176,79 @@
 
 .board__row--top3,
 .board__row--top10 {
-  grid-template-columns: 56px 1fr auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+}
+
+/* Leaderboard on phones: long names and big amounts must never push the page wider than the screen.
+   minmax(0, 1fr) lets the name column shrink (names wrap onto two lines), the amount never wraps. */
+.board {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.board > * {
+  min-width: 0;
+}
+
+.board__row {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.board__row > div {
+  min-width: 0;
+}
+
+.board__name {
+  overflow-wrap: anywhere;
+}
+
+.board__val {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .board__row,
+  .board__row--top3,
+  .board__row--top10 {
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+  }
+
+  .board__row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+
+  .board__row--top3,
+  .board__row--top10 {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+
+  .board__row:hover {
+    transform: none;
+  }
+
+  .board__rank {
+    width: 32px;
+    height: 32px;
+    font-size: var(--fs-sm);
+  }
+
+  .board__medal {
+    width: 40px;
+    height: 40px;
+  }
+
+  .board__row--top3 .board__name {
+    font-size: var(--fs-md);
+  }
+
+  .board__name {
+    font-size: var(--fs-sm);
+    line-height: 1.35;
+  }
+
+  .board__val {
+    font-size: var(--fs-sm);
+  }
 }
 
 .board__divider {
