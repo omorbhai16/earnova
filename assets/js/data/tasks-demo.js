@@ -63,12 +63,49 @@
     return s;
   }
 
-  /** A date between 2026-12-05 and 2027-03-30, as YYYY-MM-DD. */
-  function futureDate() {
-    var d = new Date(Date.UTC(2026, 11, 5) + int(0, 115) * 86400000);
+  /*
+   * DEADLINES NEVER RUN OUT.
+   * Every deadline moves forward by one day, every day (Bangladesh time). A task whose deadline is
+   * 10 Dec on 29 Nov 2026 shows 11 Dec on 30 Nov, 12 Dec on 1 Dec, and so on: the number of days left
+   * always stays the same, so no task ever expires.
+   * ANCHOR is the day the deadlines below were set (29 Nov 2026). Nothing else needs to be changed.
+   */
+  var DAY_MS = 86400000;
+  var ANCHOR = Date.UTC(2026, 10, 29);
+
+  function daysPassed() {
+    var now = new Date(Date.now() + 6 * 60 * 60 * 1000); /* Bangladesh time, UTC+6 */
+    var today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
+    return Math.max(0, Math.round((today - ANCHOR) / DAY_MS));
+  }
+
+  var DAYS_PASSED = daysPassed();
+
+  function isoDate(ms) {
+    var d = new Date(ms);
 
     return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1, 2) + '-' + pad(d.getUTCDate(), 2);
   }
+
+  /** A fixed deadline written as YYYY-MM-DD, moved forward by the days that have passed since ANCHOR. */
+  function rolled(iso) {
+    var p = String(iso).split('-');
+
+    return isoDate(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])) + DAYS_PASSED * DAY_MS);
+  }
+
+  /** A sample deadline 6 to 121 days from today (on 29 Nov 2026 that is 5 Dec 2026 to 30 Mar 2027). */
+  function futureDate() {
+    return isoDate(ANCHOR + (6 + int(0, 115) + DAYS_PASSED) * DAY_MS);
+  }
+
+  /* The few tasks written by hand in tasks.js get the same moving deadlines while the demo is on. */
+  realTasks.forEach(function (task) {
+    if (task.deadline) {
+      task.deadline = rolled(task.deadline);
+    }
+  });
 
   var MICRO_ELIGIBILITY = 'Open to registered members with Micro Task Access. One submission per member per task.';
   var WRITING_ELIGIBILITY = 'Open to registered members with Content Writing Access. Original first-hand writing only.';
