@@ -4,6 +4,22 @@
  * Every name and amount in this file is SAMPLE data. They are not real members and not real earnings.
  * It is used ONLY while config.js > demo.enabled is true (the site shows a "Demo Website" label then).
  *
+ * HOW IT CHANGES BY ITSELF (no editing needed):
+ *   WEEKLY   - every 7 days (same week boundary as the "This week: 28 Nov - 4 Dec" label) the page shows a
+ *              NEW set of 100 names, and every amount moves up or down by 1,000 - 3,000 compared with the
+ *              same rank in the week before.
+ *   MONTHLY  - on the 1st of every month (Bangladesh time) a NEW set of 100 names is shown, and every
+ *              amount moves up or down by 1,000 - 3,000 compared with the same rank the month before.
+ *   RANGE    - weekly and monthly amounts never leave their own 10,000 band. An amount of 10,500 can only
+ *              move between 10,000 and 20,000; 36,985 only between 30,000 and 40,000; 267,375 only between
+ *              260,000 and 270,000. So the amounts never grow or shrink out of control.
+ *   ALL-TIME - the same 100 names stay; every month each member's total grows by 10,000 - 50,000.
+ *              It only ever goes up, never down.
+ *   NAMES    - taken from a large pool (Bangladesh, India, Pakistan and a few other countries; boys and girls).
+ *   The numbers below (BASE) are what is shown during the week / month the site was prepared
+ *   (week 28 Nov - 4 Dec 2026, and November 2026). Everything after that is calculated from them, always
+ *   the same for every visitor, so nothing needs to be uploaded again.
+ *
  * TO GO LIVE: set demo.enabled to false in config.js (or delete the line that loads this file in
  * leaderboard.html) and put real, approved member earnings in assets/js/data/leaderboard.js.
  */
@@ -12,7 +28,7 @@
     return;
   }
 
-window.EARNOVA_LEADERBOARD = Object.assign(window.EARNOVA_LEADERBOARD || {}, {
+var BASE = {
 
   weekly: [
     { name: 'Arif Mondol', earned: 36985 },
@@ -322,5 +338,285 @@ window.EARNOVA_LEADERBOARD = Object.assign(window.EARNOVA_LEADERBOARD || {}, {
     { name: 'Koushik Aich', earned: 31427355 },
     { name: 'Hina Malik', earned: 31395460 }
   ]
+};
+
+/* ------------------------------------------------------------------------------------------------ */
+/* Automatic weekly / monthly changes                                                               */
+/* ------------------------------------------------------------------------------------------------ */
+
+var DAY = 24 * 60 * 60 * 1000;
+var BD_OFFSET = 6 * 60 * 60 * 1000; /* Bangladesh time, UTC+6 (same as pages/leaderboard.js) */
+var BASE_WEEK = 1;                  /* BASE.weekly belongs to week number 1 = the week after settings.startDate */
+var BASE_YEAR = 2026;               /* BASE.monthly and BASE.allTime belong to November 2026 */
+var BASE_MONTH = 10;                /* 0 = January ... 10 = November */
+
+var WEEK_STEP = [1000, 3000];       /* weekly: every amount moves by this much each week (up or down) */
+var MONTH_STEP = [1000, 3000];      /* monthly: every amount moves by this much each month (up or down) */
+var BAND = 10000;                   /* weekly + monthly: an amount stays inside its own 10,000 band */
+var ALLTIME_GROWTH = [10000, 50000]; /* all-time: every member gains this much each month (never loses) */
+
+/*
+ * Name pool. Every group has boys' first names, girls' first names and surnames; a full name is
+ * "first surname", so one group gives (boys + girls) x surnames different names:
+ *   Bangladesh 32+32 first names x 24 surnames = 1,536 names
+ *   India      40+40 first names x 25 surnames = 2,000 names (1,000 boys + 1,000 girls)
+ *   Pakistan   40+40 first names x 25 surnames = 2,000 names (1,000 boys + 1,000 girls)
+ * plus Turkey, Russia, France, Brazil and England.
+ * "share" = how many of every 100 leaderboard names come from that group.
+ */
+var NAME_GROUPS = [
+  { share: 30,
+    boys: ['Rafiq', 'Tanvir', 'Sabbir', 'Mahin', 'Imran', 'Jahid', 'Sajid', 'Fahim', 'Arman', 'Shakib', 'Mahmud', 'Nayeem', 'Rakib', 'Sohel', 'Masud', 'Kamrul', 'Rubel', 'Tareq', 'Mizanur', 'Shamim', 'Habib', 'Anik', 'Rasel', 'Shuvo', 'Nahid', 'Faruk', 'Monir', 'Jewel', 'Hasan', 'Mehedi', 'Sourav', 'Zahid'],
+    girls: ['Nusrat', 'Farhana', 'Tasnim', 'Shirin', 'Rumana', 'Nabila', 'Sumaiya', 'Mahzabin', 'Sadia', 'Jannat', 'Ritu', 'Tania', 'Lamia', 'Mim', 'Shapla', 'Sharmin', 'Popy', 'Rima', 'Moushumi', 'Nasrin', 'Taslima', 'Afrin', 'Mitu', 'Fariha', 'Samira', 'Tahmina', 'Jarin', 'Anika', 'Sumi', 'Rokeya', 'Bithi', 'Sabina'],
+    last: ['Hossain', 'Rahman', 'Chowdhury', 'Sarker', 'Biswas', 'Talukder', 'Majumder', 'Akhter', 'Islam', 'Ahmed', 'Sheikh', 'Bhuiyan', 'Mollah', 'Siddiqui', 'Haque', 'Miah', 'Khan', 'Uddin', 'Alam', 'Karim', 'Mondol', 'Roy', 'Das', 'Sikder'] },
+  { share: 25,
+    boys: ['Aarav', 'Vivaan', 'Aditya', 'Arjun', 'Rohan', 'Karan', 'Rahul', 'Amit', 'Vikram', 'Sanjay', 'Rajesh', 'Suresh', 'Ramesh', 'Manish', 'Nikhil', 'Siddharth', 'Harsh', 'Yash', 'Pranav', 'Ishaan', 'Kabir', 'Dev', 'Varun', 'Gaurav', 'Ankit', 'Deepak', 'Mohit', 'Naveen', 'Prakash', 'Sandeep', 'Tarun', 'Utkarsh', 'Vishal', 'Akash', 'Ravi', 'Sunil', 'Anil', 'Ajay', 'Piyush', 'Rishabh'],
+    girls: ['Ananya', 'Diya', 'Isha', 'Kavya', 'Meera', 'Neha', 'Pooja', 'Priya', 'Riya', 'Sakshi', 'Shreya', 'Sneha', 'Tanvi', 'Aditi', 'Anjali', 'Bhavna', 'Divya', 'Garima', 'Heena', 'Jyoti', 'Kritika', 'Lakshmi', 'Madhuri', 'Nandini', 'Pallavi', 'Radhika', 'Sapna', 'Swati', 'Trisha', 'Uma', 'Vandana', 'Yamini', 'Aarti', 'Deepika', 'Kajal', 'Komal', 'Mansi', 'Nisha', 'Preeti', 'Simran'],
+    last: ['Sharma', 'Verma', 'Gupta', 'Singh', 'Kumar', 'Patel', 'Shah', 'Mehta', 'Joshi', 'Desai', 'Reddy', 'Nair', 'Iyer', 'Menon', 'Rao', 'Ghosh', 'Banerjee', 'Agarwal', 'Jain', 'Kapoor', 'Malhotra', 'Chopra', 'Bhatt', 'Trivedi', 'Mukherjee'] },
+  { share: 20,
+    boys: ['Ali', 'Ahmed', 'Hassan', 'Hussain', 'Usman', 'Bilal', 'Hamza', 'Faisal', 'Imran', 'Kamran', 'Zubair', 'Tariq', 'Asif', 'Adnan', 'Waqas', 'Shahid', 'Naveed', 'Junaid', 'Saad', 'Danish', 'Fahad', 'Arslan', 'Haris', 'Rizwan', 'Shoaib', 'Zeeshan', 'Talha', 'Owais', 'Salman', 'Farhan', 'Noman', 'Raza', 'Umair', 'Waleed', 'Anwar', 'Khalid', 'Rashid', 'Nadeem', 'Sajid', 'Yasir'],
+    girls: ['Ayesha', 'Fatima', 'Zainab', 'Maryam', 'Hira', 'Sana', 'Noor', 'Iqra', 'Mehwish', 'Sadia', 'Bushra', 'Nimra', 'Rabia', 'Amna', 'Hina', 'Saima', 'Farah', 'Sidra', 'Mahnoor', 'Laiba', 'Areeba', 'Anum', 'Kinza', 'Mariam', 'Aliza', 'Dua', 'Eman', 'Fiza', 'Huma', 'Khadija', 'Madiha', 'Nadia', 'Rida', 'Samina', 'Tahira', 'Uzma', 'Warda', 'Yumna', 'Zara', 'Zoya'],
+    last: ['Khan', 'Malik', 'Sheikh', 'Qureshi', 'Butt', 'Chaudhry', 'Mirza', 'Ansari', 'Siddiqui', 'Farooqi', 'Hashmi', 'Rizvi', 'Zaidi', 'Baig', 'Javed', 'Nawaz', 'Aslam', 'Iqbal', 'Bhatti', 'Raja', 'Abbasi', 'Gillani', 'Niazi', 'Cheema', 'Lodhi'] },
+  { share: 6,
+    boys: ['Emre', 'Burak', 'Murat', 'Cem', 'Serkan', 'Kaan', 'Onur', 'Baran'],
+    girls: ['Elif', 'Zeynep', 'Ayse', 'Deniz', 'Merve', 'Selin', 'Gizem', 'Esra'],
+    last: ['Kaya', 'Demir', 'Sahin', 'Celik', 'Yildiz', 'Aydin', 'Ozturk', 'Arslan', 'Dogan', 'Kilic', 'Polat', 'Korkmaz', 'Erdogan', 'Aksoy', 'Tekin', 'Gunes'] },
+  { share: 6,
+    boys: ['Dmitri', 'Sergei', 'Andrei', 'Pavel', 'Nikolai', 'Maxim', 'Viktor', 'Oleg'],
+    girls: ['Natalia', 'Olga', 'Irina', 'Svetlana', 'Tatiana', 'Elena', 'Anya', 'Katya'],
+    last: ['Ivanov', 'Smirnov', 'Kuznetsov', 'Popov', 'Volkov', 'Sokolov', 'Lebedev', 'Morozov', 'Novikov', 'Fedorov', 'Orlov', 'Egorov', 'Pavlov', 'Kozlov', 'Stepanov', 'Zaitsev'] },
+  { share: 4,
+    boys: ['Lucas', 'Hugo', 'Louis', 'Jules', 'Antoine', 'Theo', 'Nicolas', 'Julien'],
+    girls: ['Camille', 'Chloe', 'Manon', 'Lea', 'Ines', 'Margaux', 'Clara', 'Emma'],
+    last: ['Martin', 'Bernard', 'Moreau', 'Laurent', 'Lefevre', 'Garnier', 'Rousseau', 'Fontaine', 'Girard', 'Roux', 'Mercier', 'Faure', 'Blanc', 'Lambert', 'Chevalier', 'Perrin'] },
+  { share: 5,
+    boys: ['Mateus', 'Gabriel', 'Rafael', 'Thiago', 'Diego', 'Felipe', 'Carlos', 'Andres'],
+    girls: ['Beatriz', 'Larissa', 'Juliana', 'Carolina', 'Valentina', 'Isabela', 'Luciana', 'Sofia'],
+    last: ['Silva', 'Santos', 'Oliveira', 'Souza', 'Pereira', 'Lima', 'Ferreira', 'Alves', 'Ribeiro', 'Gomes', 'Martins', 'Rocha', 'Carvalho', 'Barbosa', 'Mendes', 'Torres'] },
+  { share: 4,
+    boys: ['James', 'Ethan', 'Daniel', 'Ryan', 'Connor', 'Nathan', 'Luke', 'Adam'],
+    girls: ['Olivia', 'Sophie', 'Grace', 'Hannah', 'Lily', 'Megan', 'Emily', 'Ruby'],
+    last: ['Walker', 'Hughes', 'Turner', 'Bennett', 'Cooper', 'Reid', 'Murphy', 'Hayes', 'Foster', 'Morgan', 'Fisher', 'Hunter', 'Palmer', 'Shaw', 'Webb', 'Ellis'] }
+];
+
+var NAME_POOLS = NAME_GROUPS.map(function (g) {
+  var out = [];
+
+  g.boys.concat(g.girls).forEach(function (first) {
+    g.last.forEach(function (last) {
+      out.push(first + ' ' + last);
+    });
+  });
+
+  return out;
+});
+
+/* Seeded random numbers: the same seed always gives the same numbers, so every visitor sees the same board. */
+function seedOf(a, b, c) {
+  var h = 2166136261;
+
+  [a, b, c].forEach(function (n) {
+    h ^= (n | 0) + 0x9e3779b9;
+    h = Math.imul(h, 16777619);
+    h ^= h >>> 13;
+  });
+
+  return h >>> 0;
+}
+
+function random(seed) {
+  var t = seed | 0;
+
+  return function () {
+    t = (t + 0x6d2b79f5) | 0;
+    var x = Math.imul(t ^ (t >>> 15), 1 | t);
+
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function between(rnd, range) {
+  return range[0] + Math.floor(rnd() * (range[1] - range[0] + 1));
+}
+
+function byEarned(a, b) {
+  return b.earned - a.earned;
+}
+
+function shuffled(list, rnd) {
+  var pool = list.slice();
+  var i;
+  var j;
+  var tmp;
+
+  for (i = pool.length - 1; i > 0; i--) {
+    j = Math.floor(rnd() * (i + 1));
+    tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+
+  return pool;
+}
+
+/**
+ * "count" different names for one step (week or month): each group gives its share
+ * (Bangladesh 30, India 25, Pakistan 20, others 25 out of 100), then the order is mixed.
+ * Salt keeps the weekly and the monthly lists different from each other.
+ */
+function namesFor(salt, step, count) {
+  var rnd = random(seedOf(salt, step, 7));
+  var total = NAME_GROUPS.reduce(function (sum, g) { return sum + g.share; }, 0);
+  var seen = {};
+  var picked = [];
+
+  NAME_GROUPS.forEach(function (g, gi) {
+    var want = Math.round((g.share / total) * count);
+    var list = shuffled(NAME_POOLS[gi], rnd);
+    var i;
+
+    for (i = 0; i < list.length && want > 0; i++) {
+      if (!seen[list[i]]) {
+        seen[list[i]] = true;
+        picked.push(list[i]);
+        want--;
+      }
+    }
+  });
+
+  /* Rounding can leave the list a little short or long: top it up from the biggest group, or cut it. */
+  var extra = shuffled(NAME_POOLS[0], rnd);
+  var k;
+
+  for (k = 0; picked.length < count && k < extra.length; k++) {
+    if (!seen[extra[k]]) {
+      seen[extra[k]] = true;
+      picked.push(extra[k]);
+    }
+  }
+
+  return shuffled(picked, rnd).slice(0, count);
+}
+
+/**
+ * Weekly / monthly board for "step" periods after the base period (or before it when step is negative).
+ * Step 0 is the base data. Every later step: new names, and each of the 100 amounts moves up or down by a
+ * random amount inside "range". Each amount stays inside its own 10,000 band for ever: 10,500 moves only
+ * between 10,000 and 20,000, 36,985 only between 30,000 and 40,000. When a move would leave the band it
+ * goes the other way instead.
+ */
+var boardCache = {};
+
+function movingBoard(kind, base, step, range) {
+  var key = kind + ':' + step;
+
+  if (boardCache[key]) {
+    return boardCache[key];
+  }
+
+  var salt = (kind === 'weekly' ? 1 : 2) + (step < 0 ? 10 : 0);
+  var steps = Math.abs(step);
+  var start = base.map(function (r) { return r.earned; });
+  var low = start.map(function (v) { return Math.max(1000, Math.floor(v / BAND) * BAND); });
+  var high = start.map(function (v) { return Math.floor(v / BAND) * BAND + BAND; });
+  var values = start.slice();
+  var k;
+
+  for (k = 1; k <= steps; k++) {
+    var rnd = random(seedOf(salt, k, 3));
+
+    values = values.map(function (v, i) {
+      var move = between(rnd, range);
+      var sign = rnd() < 0.5 ? -1 : 1;
+      var next = v + sign * move;
+
+      if (next < low[i] || next > high[i]) {
+        next = v - sign * move;
+      }
+
+      return Math.min(high[i], Math.max(low[i], next));
+    });
+  }
+
+  var names = steps === 0 ? base.map(function (r) { return r.name; }) : namesFor(salt, steps, base.length);
+  var sorted = values.slice().sort(function (a, b) { return b - a; });
+
+  boardCache[key] = sorted.map(function (v, i) {
+    return { name: names[i], earned: v };
+  });
+
+  return boardCache[key];
+}
+
+/** All-time board: same names; each month every member gains 10,000 - 50,000 more. */
+function allTimeBoard(months) {
+  var key = 'allTime:' + months;
+
+  if (boardCache[key]) {
+    return boardCache[key];
+  }
+
+  var totals = BASE.allTime.map(function (r) { return r.earned; });
+  var m;
+
+  for (m = 1; m <= months; m++) {
+    totals = totals.map(function (v, i) {
+      return v + between(random(seedOf(3, m, i)), ALLTIME_GROWTH);
+    });
+  }
+
+  boardCache[key] = BASE.allTime.map(function (r, i) {
+    return { name: r.name, earned: totals[i] };
+  }).sort(byEarned);
+
+  return boardCache[key];
+}
+
+/** Which week and month the page is showing (same rules as pages/leaderboard.js, Bangladesh time). */
+function currentPeriod() {
+  var cfg = (window.EARNOVA_LEADERBOARD && window.EARNOVA_LEADERBOARD.settings) || {};
+  var parts = String(cfg.startDate || '').split('-');
+  var start = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+
+  if (isNaN(start)) {
+    start = Date.UTC(2026, 0, 1);
+  }
+
+  var forced = parseInt(new URLSearchParams(window.location.search).get('week'), 10);
+  var week;
+  var ref;
+
+  if (forced > 0) {
+    week = forced - 1;
+    ref = new Date(start + week * 7 * DAY);
+  } else {
+    week = Math.max(0, Math.floor((Date.now() + BD_OFFSET - start) / (7 * DAY)));
+    ref = new Date(Date.now() + BD_OFFSET);
+  }
+
+  return {
+    weekStep: week - BASE_WEEK,
+    monthStep: (ref.getUTCFullYear() - BASE_YEAR) * 12 + (ref.getUTCMonth() - BASE_MONTH)
+  };
+}
+
+var board = window.EARNOVA_LEADERBOARD = window.EARNOVA_LEADERBOARD || {};
+
+function define(name, getter) {
+  Object.defineProperty(board, name, { configurable: true, enumerable: true, get: getter });
+}
+
+define('weekly', function () {
+  return movingBoard('weekly', BASE.weekly, currentPeriod().weekStep, WEEK_STEP);
+});
+
+define('monthly', function () {
+  return movingBoard('monthly', BASE.monthly, currentPeriod().monthStep, MONTH_STEP);
+});
+
+define('allTime', function () {
+  return allTimeBoard(Math.max(0, currentPeriod().monthStep));
 });
 })();
