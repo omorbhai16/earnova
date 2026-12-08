@@ -8,7 +8,7 @@
 
   var STEPS = [
     'Send the correct access fee to the official Nagad number shown above.',
-    'After sending, open WhatsApp using the same number.',
+    'Add the number to which you want to send the money to WhatsApp.',
     'Send the payment transaction ID (TrxID), a screenshot of the payment confirmation, your account email or phone, and the access category you selected.',
     'The support team checks the payment details manually.',
     'After verification, support sends the relevant 6-digit one-time access code.',
