@@ -924,29 +924,61 @@
     if (useSample) {
       /*
        * DEMO USER COUNTER (sample number, not real users).
-       * The number is worked out from the clock only (no random numbers, nothing saved), so every
-       * device that opens the site at the same moment shows the same number. It drifts smoothly
-       * between min and max and changes every refreshSeconds.
+       * Every refreshSeconds (10 s) the number moves by STEP_MIN to STEP_MAX. It drifts up for a
+       * while, then down for a while, with an occasional step the other way, and turns around
+       * slowly near min and max. It never jumps.
+       * Nothing is random or saved: the steps come from a fixed formula and the clock only, so every
+       * device that opens the site at the same moment shows the same number.
        */
       var cfg = C.liveCount.sample || {};
       var lo = Number(cfg.min) || 750;
       var hi = Number(cfg.max) || 5876;
+      var STEP_MIN = 5;      /* Smallest move per refresh. */
+      var STEP_MAX = 15;     /* Largest move per refresh. */
+      var WALK_LENGTH = 4000; /* Refreshes in one prepared walk (about 11 hours). */
 
-      /* Small fixed "random" wobble for a given time slot (same on every device). */
-      function wobble(n) {
+      /* Same "random" number for the same input on every device (0 to 1). */
+      function seeded(n) {
         var x = (n + 0x6d2b79f5) | 0;
 
         x = Math.imul(x ^ (x >>> 15), x | 1);
         x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
-        return ((x ^ (x >>> 14)) >>> 0) / 4294967296; /* 0 to 1 */
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
       }
 
+      /* Prepared walk: the number after each refresh. */
+      var walk = [lo + Math.round((hi - lo) * 0.3)];
+      var trend = 1;        /* 1 = drifting up, -1 = drifting down. */
+      var trendLeft = 250;  /* Refreshes left before the trend may change. */
+
+      for (var i = 1; i < WALK_LENGTH; i++) {
+        var cur = walk[i - 1];
+
+        if (trendLeft <= 0) {
+          /* Usually keeps its way for another stretch, sometimes turns around. */
+          trend = seeded(i * 7 + 1) < 0.4 ? -trend : trend;
+          trendLeft = 150 + Math.floor(seeded(i * 7 + 2) * 350);
+        }
+        trendLeft--;
+
+        var dir = seeded(i * 7 + 3) < 0.15 ? -trend : trend; /* An occasional step against the trend. */
+        var move = STEP_MIN + Math.floor(seeded(i * 7 + 4) * (STEP_MAX - STEP_MIN + 1));
+
+        if (cur + dir * move > hi || cur + dir * move < lo) {
+          dir = -dir;      /* Near an edge: step back inwards, still a small step. */
+          trend = dir;     /* ...and the drift turns around with it. */
+          trendLeft = 150 + Math.floor(seeded(i * 7 + 5) * 350);
+        }
+        walk.push(cur + dir * move);
+      }
+
+      /* Played forwards then backwards, so the end of the walk joins the start without a jump. */
       function demoNumber() {
         var slot = Math.floor(Date.now() / every);
-        var wave = 0.5 + 0.28 * Math.sin(slot / 37) + 0.17 * Math.sin(slot / 11 + 1.3);
-        var value = lo + (hi - lo) * wave + (wobble(slot) - 0.5) * 40;
+        var period = 2 * (walk.length - 1);
+        var at = slot % period;
 
-        return Math.round(Math.min(hi, Math.max(lo, value)));
+        return walk[at < walk.length ? at : period - at];
       }
 
       box.querySelector('span:last-child').innerHTML = 'Live Working: <strong id="live-count">0</strong>';
