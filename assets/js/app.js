@@ -120,6 +120,32 @@
    * to check the signed-in screens. ?preview=off returns to guest mode.
    */
   var PREVIEW_KEY = 'earnova-preview';
+  var DEMO_PROFILE_KEY = 'earnova-demo-profile';
+
+  /*
+   * DEMO ACCOUNT (temporary, no database).
+   * auth.js saves the name and contact of a demo sign-up here (sessionStorage only: it is cleared when the
+   * tab is closed or on log out; never a password or code). It is read ONLY while config.js > demo.enabled is true.
+   */
+  E.demoProfile = (function () {
+    if (!(C.demo && C.demo.enabled === true)) {
+      return null;
+    }
+    try {
+      return JSON.parse(window.sessionStorage.getItem(DEMO_PROFILE_KEY) || 'null');
+    } catch (e) {
+      return null;
+    }
+  })();
+
+  E.setDemoProfile = function (profile) {
+    try {
+      window.sessionStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(profile));
+      window.sessionStorage.setItem(PREVIEW_KEY, 'full');
+    } catch (e) {
+      /* Ignore blocked storage. */
+    }
+  };
 
   (function readPreview() {
     var param = new URLSearchParams(window.location.search).get('preview');
@@ -127,6 +153,7 @@
     try {
       if (param === 'off') {
         window.sessionStorage.removeItem(PREVIEW_KEY);
+        window.sessionStorage.removeItem(DEMO_PROFILE_KEY);
       } else if (['member', 'micro', 'writing', 'full'].indexOf(param) !== -1) {
         window.sessionStorage.setItem(PREVIEW_KEY, param);
       }
@@ -895,81 +922,39 @@
     }
 
     if (useSample) {
+      /*
+       * DEMO USER COUNTER (sample number, not real users).
+       * The number is worked out from the clock only (no random numbers, nothing saved), so every
+       * device that opens the site at the same moment shows the same number. It drifts smoothly
+       * between min and max and changes every refreshSeconds.
+       */
       var cfg = C.liveCount.sample || {};
       var lo = Number(cfg.min) || 750;
       var hi = Number(cfg.max) || 5876;
-      var stepLo = Number(cfg.stepMin) || 5;
-      var stepHi = Number(cfg.stepMax) || 20;
-      var KEY = 'earnova-live-count';
-      var MAX_CATCH_UP = 60; /* Longest absence (in steps) that is replayed when a visitor comes back. */
 
-      /*
-       * The sample number is saved in the browser (value, direction and time of the last step).
-       * A refresh or a move to another page therefore continues from the same number instead of
-       * starting from a new random one. Several open tabs share the same saved number and clock.
-       */
-      var state = null;
+      /* Small fixed "random" wobble for a given time slot (same on every device). */
+      function wobble(n) {
+        var x = (n + 0x6d2b79f5) | 0;
 
-      function readState() {
-        var raw = E.safeStorage.get(KEY);
-
-        if (!raw) {
-          return null;
-        }
-        try {
-          var saved = JSON.parse(raw);
-
-          if (isFinite(saved.v) && isFinite(saved.t) && (saved.d === 1 || saved.d === -1)) {
-            return { v: Math.min(hi, Math.max(lo, saved.v)), d: saved.d, t: saved.t };
-          }
-        } catch (e) {
-          /* Damaged value: start again. */
-        }
-        return null;
+        x = Math.imul(x ^ (x >>> 15), x | 1);
+        x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296; /* 0 to 1 */
       }
 
-      function oneStep(st) {
-        /* Usually keeps going the same way for a while, so the number drifts instead of jumping around. */
-        if (Math.random() < 0.25) {
-          st.d = -st.d;
-        }
+      function demoNumber() {
+        var slot = Math.floor(Date.now() / every);
+        var wave = 0.5 + 0.28 * Math.sin(slot / 37) + 0.17 * Math.sin(slot / 11 + 1.3);
+        var value = lo + (hi - lo) * wave + (wobble(slot) - 0.5) * 40;
 
-        var step = stepLo + Math.floor(Math.random() * (stepHi - stepLo + 1));
-
-        if (st.v + st.d * step > hi || st.v + st.d * step < lo) {
-          st.d = -st.d;
-        }
-        st.v = Math.min(hi, Math.max(lo, st.v + st.d * step));
+        return Math.round(Math.min(hi, Math.max(lo, value)));
       }
 
-      function tick() {
-        var saved = readState();
-        var now = Date.now();
-
-        if (saved) {
-          state = saved;
-        }
-        if (!state) {
-          /* Very first visit: one random starting number. */
-          state = { v: lo + Math.floor(Math.random() * (hi - lo + 1)), d: Math.random() < 0.5 ? 1 : -1, t: now };
-        }
-
-        /* 1 second of tolerance, so a timer that fires a hair early still counts as a full step. */
-        var due = Math.floor((now - state.t + 1000) / every);
-
-        if (due > 0) {
-          for (var i = 0; i < Math.min(due, MAX_CATCH_UP); i++) {
-            oneStep(state);
-          }
-          state.t = due > MAX_CATCH_UP ? now : state.t + due * every;
-        }
-
-        E.safeStorage.set(KEY, JSON.stringify(state));
-        show(state.v);
-      }
-
-      tick();
-      window.setInterval(tick, every);
+      box.querySelector('span:last-child').innerHTML = 'Live Working: <strong id="live-count">0</strong>';
+      numberEl = box.querySelector('#live-count');
+      show(demoNumber());
+      window.setInterval(function () {
+        show(demoNumber());
+      }, every);
       return;
     }
 
